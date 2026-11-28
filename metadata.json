@@ -1,0 +1,6 @@
+{
+  "name": "NovaWatch AI — NW-01 | NovaTech Wearables",
+  "description": "NovaWatch AI (Model NW-01) by NovaTech Wearables Ltd. Aerospace-grade titanium smartwatch with bilingual Bangla & English AI Roast Engine, meeting summarizer, and 12-day battery. $149 / ৳17,500.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
