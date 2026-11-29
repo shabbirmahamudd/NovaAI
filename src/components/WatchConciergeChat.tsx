@@ -28,6 +28,39 @@ const WELCOME_MESSAGE: ChatMessage = {
   text: `Hello. I am the NovaWatch Assistant for ${PRODUCT_INFO.productName} (${PRODUCT_INFO.model}). Ask me anything about specs, the Bangla/English AI Roast modes, 12-day battery endurance, or early-bird registration—in English or বাংলা.`,
 };
 
+function buildStaticProductReply(question: string): string {
+  const q = question.toLowerCase();
+  const isBangla = /[\u0980-\u09FF]/.test(question) || q.includes('bangla');
+
+  if (q.includes('battery') || q.includes('charge') || q.includes('ব্যাটারি') || q.includes('চার্জ')) {
+    return isBangla
+      ? '**NovaWatch AI (NW-01)** একবার চার্জে সাধারণ ব্যবহারে **১২ দিন পর্যন্ত ব্যাটারি লাইফ** দেয়। এর সাথে থাকা **Magnetic Fast Charger** মাত্র ~৩৫ মিনিটে ০ থেকে ৮০% চার্জ করে ফেলে।'
+      : '**NovaWatch AI (NW-01)** delivers **up to 12 days of battery life** under typical AI + biometric use, and the included **Magnetic Fast Charging puck** restores 0–80% in roughly 35 minutes.';
+  }
+
+  if (q.includes('study') || q.includes('mom') || q.includes('office') || q.includes('mode') || q.includes('roast') || q.includes('মোড')) {
+    return isBangla
+      ? 'NW-01 এ ৩টি মজার AI মোড রয়েছে:\n· **Study Mode**: পড়াশোনা বাদ দিয়ে ফোন স্ক্রল করলে ধরবে ও বাংলা/ইংরেজিতে রোস্ট করবে।\n· **Office Meeting Mode**: মিটিংয়ে ঝিমুনি ধরলে সতর্ক করবে ও মূল পয়েন্টের ৩-বুলেট সামারি তৈরি করবে।\n· **Desi Mom Mode**: রাত জেগে ফোন টিপলে একদম মায়ের মতো কড়া রিয়েলিটি চেক দেবে।'
+      : 'NW-01 includes three AI modes:\n· **Study Mode**: Detects doomscrolling/desk idling and fires witty study reality checks.\n· **Office Meeting Mode**: Catches focus dips while summarizing meetings into 3 crisp bullets.\n· **Desi Mom Mode**: Classic bilingual household accountability when you procrastinate late at night.';
+  }
+
+  if (q.includes('iphone') || q.includes('android') || q.includes('water') || q.includes('ip68') || q.includes('titanium') || q.includes('amoled')) {
+    return isBangla
+      ? 'হ্যাঁ, **NovaWatch AI (NW-01)** Bluetooth 5.3 দিয়ে **Android (10+)** এবং **iPhone (iOS 15+)** উভয়ের সাথেই চলে। এতে রয়েছে **Aerospace-grade Titanium Case**, **Domed Sapphire Crystal Glass**, **1.45" LTPO AMOLED** ডিসপ্লে এবং **IP68 Water Resistance**।'
+      : 'Yes! **NovaWatch AI (NW-01)** pairs via Bluetooth 5.3 with both **Android 10+** and **iOS 15+**. Hardware highlights include an **Aerospace-grade Titanium Case**, **Domed Sapphire Crystal Glass**, **1.45-inch LTPO AMOLED** display, and **IP68 Water Resistance**.';
+  }
+
+  if (q.includes('price') || q.includes('order') || q.includes('dam') || q.includes('দাম') || q.includes('অর্ডার') || q.includes('bkash') || q.includes('nagad')) {
+    return isBangla
+      ? '**NovaWatch AI (NW-01)** এর লঞ্চ মূল্য **$149 / ৳17,500**। উপরের **Pre-Order Now** বাটনে ক্লিক করে Cash on Delivery, bKash, Nagad বা Rocket-এ স্টেপ-বাই-স্টেপ অর্ডার দিতে পারবেন।'
+      : '**NovaWatch AI (Model NW-01)** launches at **$149 / ৳17,500**. Click **Pre-Order Now** to place an order step-by-step via Cash on Delivery, bKash, Nagad, Rocket, or Card invoice.';
+  }
+
+  return isBangla
+    ? '**NovaWatch AI (NW-01)** — NovaTech Wearables Ltd. এর ফ্ল্যাগশিপ AI স্মার্টওয়াচ (**$149 / ৳17,500**)। এতে রয়েছে Aerospace Titanium Case, 1.45" LTPO AMOLED ডিসপ্লে, ১২ দিনের ব্যাটারি, IP68 ওয়াটার রেজিস্ট্যান্স, এবং Study / Office Meeting / Desi Mom AI মোড।'
+    : '**NovaWatch AI (Model NW-01)** by NovaTech Wearables Ltd. (**$149 / ৳17,500**) combines an **Aerospace-grade Titanium Case**, **1.45" LTPO AMOLED** display, **12-day battery**, **IP68 water resistance**, Smart Meeting Summarizer, and bilingual Bangla/English AI Roast Modes. Try the live AI Simulator section or click **Pre-Order Now**!';
+}
+
 export function WatchConciergeChat({
   isOpen,
   onClose,
@@ -96,6 +129,19 @@ export function WatchConciergeChat({
       });
 
       const contentType = response.headers.get('content-type') || '';
+
+      // Graceful static-host fallback (e.g. GitHub Pages without Node backend)
+      if (
+        response.status === 404 ||
+        response.status === 405 ||
+        contentType.includes('text/html')
+      ) {
+        setMessages((prev) => [
+          ...prev,
+          { id: assistantId, role: 'assistant', text: buildStaticProductReply(trimmed) },
+        ]);
+        return;
+      }
 
       if (!response.ok || contentType.includes('application/json')) {
         let errorText = 'Unable to get a response from the NovaWatch Assistant.';

@@ -138,6 +138,54 @@ export function RegistrationSection({ preselectedMode }: RegistrationSectionProp
         body: JSON.stringify(form),
       });
 
+      const contentType = response.headers.get('content-type') || '';
+
+      // Graceful static-host fallback (e.g. GitHub Pages without Node backend)
+      if (
+        response.status === 404 ||
+        response.status === 405 ||
+        contentType.includes('text/html')
+      ) {
+        const submissionId = `NW01-${Date.now().toString(36).toUpperCase()}`;
+        const payload: Record<string, unknown> = {
+          submissionId,
+          submittedAt: new Date().toISOString(),
+          product: PRODUCT_INFO.productName,
+          model: PRODUCT_INFO.model,
+          launchPriceUsd: PRODUCT_INFO.priceUsd,
+          launchPriceBdt: PRODUCT_INFO.priceBdt,
+          fullName: form.fullName.trim(),
+          email: form.email.trim().toLowerCase(),
+          phone: form.phone.trim(),
+          departmentTrack: form.departmentTrack,
+          dailyStruggle: form.dailyStruggle,
+          preferredMode: form.preferredMode,
+          purpose: form.purpose.trim(),
+        };
+        try {
+          const existing = JSON.parse(
+            window.localStorage.getItem('novawatch_static_registrations') || '[]'
+          );
+          if (Array.isArray(existing)) {
+            window.localStorage.setItem(
+              'novawatch_static_registrations',
+              JSON.stringify([payload, ...existing])
+            );
+          }
+        } catch {
+          // Ignore storage quota errors
+        }
+        setResult({
+          ok: true,
+          persisted: false,
+          integrationStatus: 'validated_preview_only',
+          message:
+            'Validated & saved locally on static preview. Export your JSON or CSV row anytime.',
+          webhookPayload: payload,
+        });
+        return;
+      }
+
       const data = await response.json();
 
       if (!response.ok) {

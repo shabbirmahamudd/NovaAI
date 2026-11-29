@@ -215,6 +215,41 @@ function formatMoney(amount: number, currency: Currency): string {
     : `৳${amount.toLocaleString('en-US')}`;
 }
 
+const STATIC_ORDERS_KEY = 'novawatch_static_orders';
+
+function isStaticHostResponse(response: Response): boolean {
+  const ct = response.headers.get('content-type') || '';
+  return response.status === 404 || response.status === 405 || ct.includes('text/html');
+}
+
+function readStaticOrders(): OrderRecord[] {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(STATIC_ORDERS_KEY) || '[]');
+    return Array.isArray(parsed) ? (parsed as OrderRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeStaticOrders(orders: OrderRecord[]) {
+  try {
+    window.localStorage.setItem(STATIC_ORDERS_KEY, JSON.stringify(orders));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+function matchesStaticOwner(order: OrderRecord, rawContact: string): boolean {
+  const c = rawContact.trim().toLowerCase();
+  if (!c) return false;
+  const norm = (v: string) => v.replace(/[\s\-().+]/g, '');
+  const cPhone = norm(c);
+  if (order.email && order.email.toLowerCase() === c) return true;
+  if (cPhone.length >= 6 && order.phone && norm(order.phone).endsWith(cPhone.slice(-8))) return true;
+  if (cPhone.length >= 6 && order.altPhone && norm(order.altPhone).endsWith(cPhone.slice(-8))) return true;
+  return false;
+}
+
 export function OrderCheckoutModal({
   isOpen,
   initialTab = 'order',
@@ -285,7 +320,10 @@ export function OrderCheckoutModal({
     if (isOpen) {
       setActiveTab(initialTab);
       void fetch('/api/orders/payment-config')
-        .then((r) => r.json())
+        .then(async (r) => {
+          if (!r.ok || (r.headers.get('content-type') || '').includes('text/html')) return null;
+          return r.json();
+        })
         .then((data) => {
           if (data?.ok && data?.wallets) {
             setWallets(data.wallets as PaymentConfigMap);
@@ -421,15 +459,57 @@ export function OrderCheckoutModal({
           paymentMethod,
         }),
       });
-      const data = await response.json();
 
-      if (!response.ok || !data?.ok) {
-        if (data?.fieldErrors) setErrors(data.fieldErrors);
-        setSubmitError(data?.message || 'Unable to create order. Please review your details.');
-        return;
+      let created: OrderRecord;
+      if (isStaticHostResponse(response)) {
+        const nowIso = new Date().toISOString();
+        const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
+        created = {
+          orderId: `ORD-NW01-${Date.now().toString(36).toUpperCase()}-${suffix}`,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+          status: 'pending',
+          product: PRODUCT_INFO.productName,
+          model: PRODUCT_INFO.model,
+          strapEdition,
+          preferredMode,
+          quantity,
+          currency,
+          unitPrice,
+          shippingFee,
+          giftWrap,
+          totalAmount,
+          deliveryZone,
+          division,
+          paymentMethod,
+          paymentStatus: paymentMethod === 'cod' ? 'pending_cod' : 'awaiting_payment',
+          trxId: '',
+          senderNumber: '',
+          customerName: customerName.trim(),
+          phone: phone.trim(),
+          altPhone: altPhone.trim(),
+          email: email.trim().toLowerCase(),
+          city: city.trim(),
+          shippingAddress: shippingAddress.trim(),
+          timeline: [
+            {
+              status: 'pending',
+              label: 'Order received (pending review)',
+              timestamp: nowIso,
+            },
+          ],
+        };
+        writeStaticOrders([created, ...readStaticOrders()]);
+      } else {
+        const data = await response.json();
+        if (!response.ok || !data?.ok) {
+          if (data?.fieldErrors) setErrors(data.fieldErrors);
+          setSubmitError(data?.message || 'Unable to create order. Please review your details.');
+          return;
+        }
+        created = data.order as OrderRecord;
       }
 
-      const created = data.order as OrderRecord;
       if (paymentMethod === 'cod') {
         setConfirmedOrder(created);
         setCheckoutStep(5);
@@ -479,12 +559,32 @@ export function OrderCheckoutModal({
           }),
         }
       );
-      const data = await response.json();
-      if (!response.ok || !data?.ok) {
-        setSubmitError(data?.error || 'Could not verify Transaction ID.');
-        return;
+
+      let updatedOrder: OrderRecord;
+      if (isStaticHostResponse(response)) {
+        const list = readStaticOrders();
+        const idx = list.findIndex((o) => o.orderId === pendingOrder.orderId);
+        updatedOrder = {
+          ...(idx !== -1 ? list[idx] : pendingOrder),
+          trxId: trxId.trim().toUpperCase(),
+          senderNumber: senderNumber.trim(),
+          paymentStatus: 'verification_submitted',
+          updatedAt: new Date().toISOString(),
+        };
+        if (idx !== -1) {
+          list[idx] = updatedOrder;
+          writeStaticOrders(list);
+        }
+      } else {
+        const data = await response.json();
+        if (!response.ok || !data?.ok) {
+          setSubmitError(data?.error || 'Could not verify Transaction ID.');
+          return;
+        }
+        updatedOrder = data.order as OrderRecord;
       }
-      setConfirmedOrder(data.order as OrderRecord);
+
+      setConfirmedOrder(updatedOrder);
       setPendingOrder(null);
       setCheckoutStep(5);
     } catch {
@@ -511,12 +611,32 @@ export function OrderCheckoutModal({
           }),
         }
       );
-      const data = await response.json();
-      if (!response.ok || !data?.ok) {
-        setSubmitError(data?.error || 'Could not change payment method.');
-        return;
+
+      let updated: OrderRecord;
+      if (isStaticHostResponse(response)) {
+        const list = readStaticOrders();
+        const idx = list.findIndex((o) => o.orderId === pendingOrder.orderId);
+        updated = {
+          ...(idx !== -1 ? list[idx] : pendingOrder),
+          paymentMethod: nextMethod,
+          paymentStatus: nextMethod === 'cod' ? 'pending_cod' : 'awaiting_payment',
+          trxId: '',
+          senderNumber: '',
+          updatedAt: new Date().toISOString(),
+        };
+        if (idx !== -1) {
+          list[idx] = updated;
+          writeStaticOrders(list);
+        }
+      } else {
+        const data = await response.json();
+        if (!response.ok || !data?.ok) {
+          setSubmitError(data?.error || 'Could not change payment method.');
+          return;
+        }
+        updated = data.order as OrderRecord;
       }
-      const updated = data.order as OrderRecord;
+
       if (nextMethod === 'cod') {
         setConfirmedOrder(updated);
         setPendingOrder(null);
@@ -614,6 +734,22 @@ export function OrderCheckoutModal({
         contact: contactToTrack.trim(),
       });
       const response = await fetch(`/api/orders/track?${params.toString()}`);
+
+      if (isStaticHostResponse(response)) {
+        const list = readStaticOrders();
+        const match = list.find(
+          (o) =>
+            o.orderId.toUpperCase() === idToTrack.trim().toUpperCase() &&
+            matchesStaticOwner(o, contactToTrack)
+        );
+        if (!match) {
+          setTrackingError('No order found matching that Order ID and phone/email.');
+          return;
+        }
+        setTrackedOrder(match);
+        return;
+      }
+
       const data = await response.json();
       if (!response.ok || !data?.ok) {
         setTrackingError(data?.error || 'Order not found.');
@@ -650,6 +786,27 @@ export function OrderCheckoutModal({
           }),
         }
       );
+
+      if (isStaticHostResponse(response)) {
+        const list = readStaticOrders();
+        const idx = list.findIndex((o) => o.orderId === trackedOrder.orderId);
+        if (idx !== -1) {
+          list[idx] = {
+            ...list[idx],
+            trxId: proofTrxId.trim().toUpperCase(),
+            senderNumber: proofSender.trim(),
+            paymentStatus: 'verification_submitted',
+            updatedAt: new Date().toISOString(),
+          };
+          writeStaticOrders(list);
+        }
+        setProofFeedback('Transaction ID submitted for verification.');
+        setProofTrxId('');
+        setProofSender('');
+        await runTrackLookup(trackedOrder.orderId, trackContact);
+        return;
+      }
+
       const data = await response.json();
       if (!response.ok || !data?.ok) {
         setProofFeedback(data?.error || 'Could not submit payment TrxID.');
@@ -678,6 +835,32 @@ export function OrderCheckoutModal({
           body: JSON.stringify({ contact: trackContact.trim() }),
         }
       );
+
+      if (isStaticHostResponse(response)) {
+        const list = readStaticOrders();
+        const idx = list.findIndex((o) => o.orderId === trackedOrder.orderId);
+        if (idx !== -1 && list[idx].status === 'pending') {
+          const nowIso = new Date().toISOString();
+          list[idx] = {
+            ...list[idx],
+            status: 'cancelled',
+            updatedAt: nowIso,
+            timeline: [
+              ...(list[idx].timeline || []),
+              {
+                status: 'cancelled',
+                label: 'Cancelled by customer before dispatch confirmation',
+                timestamp: nowIso,
+              },
+            ],
+          };
+          writeStaticOrders(list);
+        }
+        setConfirmCancel(false);
+        await runTrackLookup(trackedOrder.orderId, trackContact);
+        return;
+      }
+
       const data = await response.json();
       if (!response.ok || !data?.ok) {
         setTrackingError(data?.error || 'Unable to cancel this order.');

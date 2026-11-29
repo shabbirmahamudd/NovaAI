@@ -227,6 +227,15 @@ export function AdminPanelModal({ isOpen, onClose }: AdminPanelModalProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: username.trim(), password }),
       });
+
+      const ct = response.headers.get('content-type') || '';
+      if (response.status === 404 || response.status === 405 || ct.includes('text/html')) {
+        setLoginError(
+          'Admin Console authentication requires the live Node.js server (static GitHub Pages hosts frontend only).'
+        );
+        return;
+      }
+
       const data = await response.json();
 
       if (!response.ok || !data?.ok || !data?.token) {
