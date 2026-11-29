@@ -6,6 +6,7 @@ import {
   Info,
   Send,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   DAILY_STRUGGLES,
@@ -59,34 +60,47 @@ export function RegistrationSection({ preselectedMode }: RegistrationSectionProp
     }
   }, [preselectedMode]);
 
+  const validateSingleField = (field: keyof FormValues, value: string): string | undefined => {
+    switch (field) {
+      case 'fullName':
+        return value.trim().length < 2
+          ? 'Please enter your full name (at least 2 characters).'
+          : undefined;
+      case 'email':
+        return !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim())
+          ? 'Please enter a valid email address.'
+          : undefined;
+      case 'phone': {
+        const cleanDigits = value.replace(/[\s\-().]/g, '');
+        return !/^\+?\d{8,15}$/.test(cleanDigits)
+          ? 'Enter a valid phone number (e.g., +88017XXXXXXXX or 8–15 digits).'
+          : undefined;
+      }
+      case 'departmentTrack':
+        return !value ? 'Please select your department or skill track.' : undefined;
+      case 'dailyStruggle':
+        return !value ? 'Please select your biggest daily productivity struggle.' : undefined;
+      case 'preferredMode':
+        return !value ? 'Please choose your preferred Watch AI Mode.' : undefined;
+      case 'purpose':
+        return value.trim().length < 10
+          ? 'Please tell us how you plan to use NovaWatch AI (min 10 characters).'
+          : undefined;
+    }
+  };
+
   const validateClient = (values: FormValues): Partial<Record<keyof FormValues, string>> => {
     const nextErrors: Partial<Record<keyof FormValues, string>> = {};
-
-    if (values.fullName.trim().length < 2) {
-      nextErrors.fullName = 'Please enter your full name (at least 2 characters).';
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(values.email.trim())) {
-      nextErrors.email = 'Please enter a valid email address.';
-    }
-    const cleanDigits = values.phone.replace(/[\s\-().]/g, '');
-    if (!/^\+?\d{8,15}$/.test(cleanDigits)) {
-      nextErrors.phone = 'Enter a valid phone number (e.g., +88017XXXXXXXX or 8–15 digits).';
-    }
-    if (!values.departmentTrack) {
-      nextErrors.departmentTrack = 'Please select your department or skill track.';
-    }
-    if (!values.dailyStruggle) {
-      nextErrors.dailyStruggle = 'Please select your biggest daily productivity struggle.';
-    }
-    if (!values.preferredMode) {
-      nextErrors.preferredMode = 'Please choose your preferred Watch AI Mode.';
-    }
-    if (values.purpose.trim().length < 10) {
-      nextErrors.purpose = 'Please tell us how you plan to use NovaWatch AI (min 10 characters).';
-    }
-
+    (Object.keys(values) as Array<keyof FormValues>).forEach((key) => {
+      const msg = validateSingleField(key, values[key]);
+      if (msg) nextErrors[key] = msg;
+    });
     return nextErrors;
   };
+
+  const completedFieldCount = (Object.keys(form) as Array<keyof FormValues>).filter(
+    (key) => !validateSingleField(key, form[key])
+  ).length;
 
   const handleFieldChange = (field: keyof FormValues, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -96,6 +110,13 @@ export function RegistrationSection({ preselectedMode }: RegistrationSectionProp
         delete copy[field];
         return copy;
       });
+    }
+  };
+
+  const handleFieldBlur = (field: keyof FormValues) => {
+    const msg = validateSingleField(field, form[field]);
+    if (msg) {
+      setErrors((prev) => ({ ...prev, [field]: msg }));
     }
   };
 
@@ -172,57 +193,61 @@ export function RegistrationSection({ preselectedMode }: RegistrationSectionProp
   };
 
   return (
-    <section id="register" className="bg-[#06070A] py-20 lg:py-28">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <section
+      id="register"
+      className="relative overflow-hidden bg-gradient-to-b from-[#05080F] via-[#0A162D] to-[#060912] py-20 lg:py-28"
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-0 left-1/3 h-[420px] w-[520px] rounded-full bg-gradient-to-tr from-[#1E3A8A]/20 via-[#1D4ED8]/10 to-transparent blur-[140px]"
+      />
+      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           {/* Left 5 Columns: Context & Integration Architecture */}
-          <div className="lg:col-span-5">
-            <p className="text-xs font-medium tracking-wide text-[#9CC2FF]">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: '-70px' }}
+            transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+            className="lg:col-span-5"
+          >
+            <p className="text-xs font-medium tracking-wide text-[#93C5FD]">
               04. Student &amp; Early-Bird Registration
             </p>
-            <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+            <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight text-[#F8FAFC] sm:text-4xl">
               Reserve your NW-01 priority batch spot.
             </h2>
-            <p className="mt-4 text-sm leading-relaxed text-[#A3AEBE] sm:text-base">
+            <p className="mt-4 text-sm leading-relaxed text-[#B2C0D4] sm:text-base">
               Register your academic track or professional workflow for the NovaWatch AI ({PRODUCT_INFO.model})
               launch batch at {PRODUCT_INFO.priceCombined}. Tell us how you will put the AI Boss to
               work.
             </p>
 
-            <div className="mt-8 space-y-4 border-t border-white/10 pt-6">
+            <div className="mt-8 space-y-4 border-t border-white/[0.08] pt-6">
               <div>
-                <h3 className="text-sm font-semibold text-white">
+                <h3 className="text-sm font-semibold text-[#F8FAFC]">
                   Google Sheets &amp; n8n Integration Ready
                 </h3>
-                <p className="mt-1 text-xs leading-relaxed text-[#94A0B2]">
-                  Submissions validate against <code className="font-mono text-[#CBD2DF]">/api/registrations</code>{' '}
+                <p className="mt-1 text-xs leading-relaxed text-[#9EB0C7]">
+                  Submissions validate against <code className="font-mono text-[#CBD5E1]">/api/registrations</code>{' '}
                   and generate a normalized flat JSON &amp; CSV schema ready for{' '}
-                  <code className="font-mono text-[#CBD2DF]">N8N_WEBHOOK_URL</code> or{' '}
-                  <code className="font-mono text-[#CBD2DF]">GOOGLE_SHEETS_WEBHOOK_URL</code>. When
+                  <code className="font-mono text-[#CBD5E1]">N8N_WEBHOOK_URL</code> or{' '}
+                  <code className="font-mono text-[#CBD5E1]">GOOGLE_SHEETS_WEBHOOK_URL</code>. When
                   no external webhook is configured, the form honestly operates in validated preview
                   mode without fabricating database persistence.
                 </p>
               </div>
-
-              <div className="grid grid-cols-2 gap-3 rounded-xl border border-white/10 bg-[#0B0E14] p-4">
-                <div>
-                  <p className="text-[11px] font-medium text-[#8B96A8]">Launch Price</p>
-                  <p className="mt-0.5 font-mono text-sm font-semibold text-white tabular-nums">
-                    {PRODUCT_INFO.priceCombined}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-medium text-[#8B96A8]">Model</p>
-                  <p className="mt-0.5 font-mono text-sm font-semibold text-white tabular-nums">
-                    {PRODUCT_INFO.model} · Titanium
-                  </p>
-                </div>
-              </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* Right 7 Columns: Functional Form or Confirmation State */}
-          <div className="rounded-2xl border border-white/10 bg-[#0B0E14] p-6 sm:p-8 lg:col-span-7">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: '-70px' }}
+            transition={{ duration: 0.6, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+            className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#0F1B33]/95 via-[#0A1224]/95 to-[#060912]/98 p-6 shadow-2xl shadow-blue-950/25 sm:p-8 lg:col-span-7"
+          >
             {result ? (
               <div>
                 <div className="flex items-start gap-3">
@@ -239,9 +264,9 @@ export function RegistrationSection({ preselectedMode }: RegistrationSectionProp
                   )}
                   <div>
                     <h3 className="font-display text-xl font-semibold text-white">
-                      {result.persisted
+                      {result.integrationStatus === 'synced_to_webhook'
                         ? 'Early-Bird Registration Synced'
-                        : 'Inquiry Validated — Webhook Preview Mode'}
+                        : 'Early-Bird Registration Saved'}
                     </h3>
                     <p className="mt-1.5 text-sm leading-relaxed text-[#CBD2DF]">
                       {result.message}
@@ -249,7 +274,7 @@ export function RegistrationSection({ preselectedMode }: RegistrationSectionProp
                   </div>
                 </div>
 
-                {/* Honest Integration Status Summary */}
+                {/* Registration Record Summary */}
                 <div className="mt-6 rounded-xl border border-white/10 bg-[#06070A] p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                     <span className="text-xs font-medium text-[#94A0B2]">
@@ -298,6 +323,24 @@ export function RegistrationSection({ preselectedMode }: RegistrationSectionProp
               </div>
             ) : (
               <form onSubmit={handleSubmit} noValidate className="space-y-5">
+                {/* Completion Progress Indicator */}
+                <div className="rounded-xl border border-white/10 bg-[#0A0F1A] px-4 py-3">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-[#CBD5E1]">
+                      Early-Bird Inquiry Progress
+                    </span>
+                    <span className="font-mono text-[#93C5FD] tabular-nums">
+                      {completedFieldCount} of 7 completed
+                    </span>
+                  </div>
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full bg-gradient-to-r from-[#38BDF8] via-[#3B82F6] to-[#6366F1] transition-[width] duration-200"
+                      style={{ width: `${(completedFieldCount / 7) * 100}%` }}
+                    />
+                  </div>
+                </div>
+
                 {serverError && (
                   <div
                     role="alert"
@@ -325,10 +368,11 @@ export function RegistrationSection({ preselectedMode }: RegistrationSectionProp
                       required
                       value={form.fullName}
                       onChange={(e) => handleFieldChange('fullName', e.target.value)}
+                      onBlur={() => handleFieldBlur('fullName')}
                       placeholder="e.g., Tanvir Hasan"
                       aria-invalid={Boolean(errors.fullName)}
                       aria-describedby={errors.fullName ? 'fullName-error' : undefined}
-                      className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#06070A] px-3.5 py-2.5 text-sm text-white placeholder:text-[#647082] focus:border-[#2F7BFF] focus:outline-none"
+                      className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#0B101C] px-3.5 py-2.5 text-sm text-white placeholder:text-[#647082] focus:border-[#2F7BFF] focus:outline-none"
                     />
                     {errors.fullName && (
                       <p id="fullName-error" className="mt-1 text-xs text-red-400">
@@ -353,10 +397,11 @@ export function RegistrationSection({ preselectedMode }: RegistrationSectionProp
                       required
                       value={form.email}
                       onChange={(e) => handleFieldChange('email', e.target.value)}
+                      onBlur={() => handleFieldBlur('email')}
                       placeholder="you@university.edu"
                       aria-invalid={Boolean(errors.email)}
                       aria-describedby={errors.email ? 'email-error' : undefined}
-                      className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#06070A] px-3.5 py-2.5 text-sm text-white placeholder:text-[#647082] focus:border-[#2F7BFF] focus:outline-none"
+                      className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#0B101C] px-3.5 py-2.5 text-sm text-white placeholder:text-[#647082] focus:border-[#2F7BFF] focus:outline-none"
                     />
                     {errors.email && (
                       <p id="email-error" className="mt-1 text-xs text-red-400">
@@ -381,10 +426,11 @@ export function RegistrationSection({ preselectedMode }: RegistrationSectionProp
                       required
                       value={form.phone}
                       onChange={(e) => handleFieldChange('phone', e.target.value)}
+                      onBlur={() => handleFieldBlur('phone')}
                       placeholder="+880 1700 000000"
                       aria-invalid={Boolean(errors.phone)}
                       aria-describedby={errors.phone ? 'phone-error' : undefined}
-                      className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#06070A] px-3.5 py-2.5 font-mono text-sm text-white placeholder:font-sans placeholder:text-[#647082] focus:border-[#2F7BFF] focus:outline-none"
+                      className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#0B101C] px-3.5 py-2.5 font-mono text-sm text-white placeholder:font-sans placeholder:text-[#647082] focus:border-[#2F7BFF] focus:outline-none"
                     />
                     {errors.phone && (
                       <p id="phone-error" className="mt-1 text-xs text-red-400">
@@ -407,11 +453,12 @@ export function RegistrationSection({ preselectedMode }: RegistrationSectionProp
                       required
                       value={form.departmentTrack}
                       onChange={(e) => handleFieldChange('departmentTrack', e.target.value)}
+                      onBlur={() => handleFieldBlur('departmentTrack')}
                       aria-invalid={Boolean(errors.departmentTrack)}
                       aria-describedby={
                         errors.departmentTrack ? 'departmentTrack-error' : undefined
                       }
-                      className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#06070A] px-3.5 py-2.5 text-sm text-white focus:border-[#2F7BFF] focus:outline-none"
+                      className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#0B101C] px-3.5 py-2.5 text-sm text-white focus:border-[#2F7BFF] focus:outline-none"
                     >
                       <option value="">Select your track</option>
                       {DEPARTMENT_TRACKS.map((track) => (
@@ -441,11 +488,12 @@ export function RegistrationSection({ preselectedMode }: RegistrationSectionProp
                       required
                       value={form.dailyStruggle}
                       onChange={(e) => handleFieldChange('dailyStruggle', e.target.value)}
+                      onBlur={() => handleFieldBlur('dailyStruggle')}
                       aria-invalid={Boolean(errors.dailyStruggle)}
                       aria-describedby={
                         errors.dailyStruggle ? 'dailyStruggle-error' : undefined
                       }
-                      className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#06070A] px-3.5 py-2.5 text-sm text-white focus:border-[#2F7BFF] focus:outline-none"
+                      className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#0B101C] px-3.5 py-2.5 text-sm text-white focus:border-[#2F7BFF] focus:outline-none"
                     >
                       <option value="">Select your main hurdle</option>
                       {DAILY_STRUGGLES.map((struggle) => (
@@ -479,7 +527,7 @@ export function RegistrationSection({ preselectedMode }: RegistrationSectionProp
                       aria-describedby={
                         errors.preferredMode ? 'preferredMode-error' : undefined
                       }
-                      className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#06070A] px-3.5 py-2.5 text-sm text-white focus:border-[#2F7BFF] focus:outline-none"
+                      className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#0B101C] px-3.5 py-2.5 text-sm text-white focus:border-[#2F7BFF] focus:outline-none"
                     >
                       <option value="Study Mode">Study Mode</option>
                       <option value="Office Meeting Mode">Office Meeting Mode</option>
@@ -508,10 +556,11 @@ export function RegistrationSection({ preselectedMode }: RegistrationSectionProp
                     required
                     value={form.purpose}
                     onChange={(e) => handleFieldChange('purpose', e.target.value)}
+                    onBlur={() => handleFieldBlur('purpose')}
                     placeholder="Tell us how you plan to use NW-01—exam prep, thesis sprints, meeting summaries, or beating late-night scrolling."
                     aria-invalid={Boolean(errors.purpose)}
                     aria-describedby={errors.purpose ? 'purpose-error' : undefined}
-                    className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#06070A] px-3.5 py-2.5 text-sm text-white placeholder:text-[#647082] focus:border-[#2F7BFF] focus:outline-none"
+                    className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#0B101C] px-3.5 py-2.5 text-sm text-white placeholder:text-[#647082] focus:border-[#2F7BFF] focus:outline-none"
                   />
                   {errors.purpose && (
                     <p id="purpose-error" className="mt-1 text-xs text-red-400">
@@ -527,7 +576,7 @@ export function RegistrationSection({ preselectedMode }: RegistrationSectionProp
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-lg bg-[#2F7BFF] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1E66E5] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#2563EB] via-[#3B82F6] to-[#4F46E5] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-950/40 transition-all hover:brightness-110 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Send className="h-4 w-4" aria-hidden="true" />
                     <span>{submitting ? 'Validating...' : 'Submit Registration'}</span>
@@ -535,7 +584,7 @@ export function RegistrationSection({ preselectedMode }: RegistrationSectionProp
                 </div>
               </form>
             )}
-          </div>
+          </motion.div>
         </div>
       </div>
     </section>
